@@ -1,11 +1,22 @@
 """Utility functions for dimension mapping."""
 
 
+def _infer_ugrid_dim_name(dim_size, grid):
+    """Infer a UGRID dimension name from a dimension size and grid."""
+    if dim_size == grid.n_face:
+        return "n_face"
+    if dim_size == grid.n_node:
+        return "n_node"
+    if dim_size == grid.n_edge:
+        return "n_edge"
+    return None
+
+
 def _map_dims_to_ugrid(ds, _source_dims_dict, grid):
     """Map dataset dimensions to UGRID conventions.
     
     Given a dataset containing variables on an unstructured grid, remaps
-    the original dimension names to match UGRID conventions (e.g., 
+    the original dimension names to match UGRID conventions (e.g.,
     "nCell" -> "n_face", "ncols" -> "n_face").
     
     Args:
@@ -16,45 +27,29 @@ def _map_dims_to_ugrid(ds, _source_dims_dict, grid):
     Returns:
         Dictionary with dimensions renamed to UGRID conventions
     """
-    keys_to_drop = []
-    # obtain all dimensions not present in the original dataset
-    for key in _source_dims_dict.keys():
-        if key not in ds['dims']:
-            keys_to_drop.append(key)
-    
-    # drop dimensions not present in the original dataset
-    for key in keys_to_drop:
-        _source_dims_dict.pop(key)
-    
-    for dim in set(ds['dims'].keys()) ^ _source_dims_dict.keys():
-        # obtain dimensions that were not parsed in source_dims_dict and attempt to match to a grid element
-        dim_size = ds['dims'][dim]
-        if dim_size == grid.n_face:
-            _source_dims_dict[dim] = 'n_face'
-        elif dim_size == grid.n_node:
-            _source_dims_dict[dim] = 'n_node'
-        elif dim_size == grid.n_edge:
-            _source_dims_dict[dim] = 'n_edge'
+    # keep only mappings that appear in the dataset
+    source_dims = {k: v for k, v in _source_dims_dict.items() if k in ds["dims"]}
 
-    # Possible Issue: https://github.com/UXARRAY/uxarray/issues/610
+    # infer mappings for dataset dimensions not already mapped
+    for dim_name, dim_size in ds["dims"].items():
+        if dim_name in source_dims:
+            continue
+        inferred = _infer_ugrid_dim_name(dim_size, grid)
+        if inferred:
+            source_dims[dim_name] = inferred
 
     # rename dimensions to follow the UGRID conventions
     new_dims = {}
     for dim_name, dim_size in ds['dims'].items():
-        if dim_name in _source_dims_dict:
-            new_dims[_source_dims_dict[dim_name]] = dim_size
-        else:
-            new_dims[dim_name] = dim_size
+        mapped_name = source_dims.get(dim_name, dim_name)
+        new_dims[mapped_name] = dim_size
     
     # rename dimensions in data variables
     new_data_vars = {}
     for var_name, var_data in ds['data_vars'].items():
         new_var_dims = []
         for dim in var_data.dims:
-            if dim in _source_dims_dict:
-                new_var_dims.append(_source_dims_dict[dim])
-            else:
-                new_var_dims.append(dim)
+            new_var_dims.append(source_dims.get(dim, dim))
         
         from ugrid_mapper.dataset import DataVariable
         new_data_vars[var_name] = DataVariable(tuple(new_var_dims), var_data.values)

@@ -45,7 +45,7 @@ class TestDimensionMapping:
             source_dims_dict={}
         )
         
-        # Simulate a data variable with dimension "ncols" that should map to n_face
+        # Simulate data variables with dimensions that should map by matching sizes
         data_vars = {
             "psi": (["ncols"], [0.5] * 48602),
             "node_data": (["nvertices"], [1.5] * 24602),
@@ -53,12 +53,15 @@ class TestDimensionMapping:
         
         uxds = open_dataset(grid, data_vars)
         
-        # Without the enhancement, these dimensions won't be mapped
-        # After the enhancement, they should be mapped based on size matching
-        
-        # In the baseline (before fix), dimensions remain unchanged
-        assert "ncols" in uxds.dims or "n_face" in uxds.dims
-        assert "nvertices" in uxds.dims or "n_node" in uxds.dims
+        # Dimensions should be mapped based on size matching
+        assert "n_face" in uxds.dims
+        assert "n_node" in uxds.dims
+        assert "ncols" not in uxds.dims
+        assert "nvertices" not in uxds.dims
+
+        # Data variables should use UGRID dimension names
+        assert uxds.data_vars["psi"].dims == ("n_face",)
+        assert uxds.data_vars["node_data"].dims == ("n_node",)
     
     def test_partial_source_dims_dict(self):
         """Test when some but not all dimensions are in source_dims_dict."""
@@ -70,19 +73,21 @@ class TestDimensionMapping:
         )
         
         data_vars = {
-            "var1": (["known_dim"], [1.0] * 100),
-            "var2": (["unknown_dim"], [2.0] * 150),
+            "var1": (["known_dim"], [1.0] * 100),  # mapped explicitly to n_face
+            "var2": (["unknown_dim"], [2.0] * 150),  # should map to n_node by size
         }
         
         uxds = open_dataset(grid, data_vars)
         
         # Known dimension should be mapped
         assert uxds.data_vars["var1"].dims == ("n_face",)
-        
-        # Unknown dimension handling depends on implementation
-        # In baseline, it stays as-is
-        var2_dim = uxds.data_vars["var2"].dims[0]
-        assert var2_dim in ["unknown_dim", "n_node"]
+        assert "n_face" in uxds.dims
+        assert "known_dim" not in uxds.dims
+
+        # Unknown dimension should be inferred by matching size to grid.n_node
+        assert uxds.data_vars["var2"].dims == ("n_node",)
+        assert "n_node" in uxds.dims
+        assert "unknown_dim" not in uxds.dims
     
     def test_multiple_variables_same_dimension(self):
         """Test multiple variables sharing the same dimension."""
