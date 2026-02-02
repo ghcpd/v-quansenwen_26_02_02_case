@@ -1,0 +1,26 @@
+You are working in a repo.
+Goal: make dimension mapping behave consistently with UGRID conventions when the grid has an empty source_dims_dict.
+What to do:
+1) Reproduce the current behavior:
+- Run python demo.py.
+- Observe that the dataset dimensions remain ncols / nvertices when Grid.source_dims_dict is {}.
+2) Implement the intended behavior:
+- When source_dims_dict does not contain a dataset dimension, infer its UGRID name by matching the dimension size to the grid:
+  - if dataset dim size equals grid.n_face → map to n_face
+  - if equals grid.n_node → map to n_node
+  - if equals grid.n_edge → map to n_edge
+- Keep the public API shape consistent: open_dataset(grid, data_vars_dict) stays the entrypoint.
+- Apply the logic inside ugrid_mapper/utils.py in _map_dims_to_ugrid and ensure open_dataset passes what _map_dims_to_ugrid needs.
+3) Strengthen the tests so they enforce the intended behavior:
+- Update tests/test_dimension_mapping.py so test_empty_source_dims_dict asserts that:
+  - uxds.dims contains n_face and n_node
+  - ncols and nvertices are not present in uxds.dims
+  - variable dims for psi and node_data are ('n_face',) and ('n_node',)
+- Update test_partial_source_dims_dict so it deterministically validates the inferred mapping for the “unknown” dimension (use the grid sizes and input lengths so the inference is unambiguous).
+4) Verify:
+- Run pytest -q (or pytest tests/test_dimension_mapping.py -v) and ensure the suite is green.
+- Re-run python demo.py and confirm it now shows dataset dims as n_face / n_node.
+Constraints:
+- Avoid new heavy dependencies; use standard library + existing deps only.
+- Do not add the words “bug”, “regression”, “failure”, “fail”, “failing” anywhere in repository files (including README, comments, tests, filenames, or string literals).
+- Keep changes minimal and focused; no broad refactors.
