@@ -16,27 +16,26 @@ def _map_dims_to_ugrid(ds, _source_dims_dict, grid):
     Returns:
         Dictionary with dimensions renamed to UGRID conventions
     """
-    keys_to_drop = []
     # obtain all dimensions not present in the original dataset
+    keys_to_drop = []
     for key in _source_dims_dict.keys():
         if key not in ds['dims']:
             keys_to_drop.append(key)
-    
+
     # drop dimensions not present in the original dataset
     for key in keys_to_drop:
         _source_dims_dict.pop(key)
-    
-    for dim in set(ds['dims'].keys()) ^ _source_dims_dict.keys():
-        # obtain dimensions that were not parsed in source_dims_dict and attempt to match to a grid element
-        dim_size = ds['dims'][dim]
-        if dim_size == grid.n_face:
-            _source_dims_dict[dim] = 'n_face'
-        elif dim_size == grid.n_node:
-            _source_dims_dict[dim] = 'n_node'
-        elif dim_size == grid.n_edge:
-            _source_dims_dict[dim] = 'n_edge'
 
-    # Possible Issue: https://github.com/UXARRAY/uxarray/issues/610
+    # infer mappings for dimensions missing from source_dims_dict by matching grid sizes
+    for dim_name, dim_size in ds['dims'].items():
+        if dim_name in _source_dims_dict:
+            continue
+        if dim_size == grid.n_face:
+            _source_dims_dict[dim_name] = 'n_face'
+        elif dim_size == grid.n_node:
+            _source_dims_dict[dim_name] = 'n_node'
+        elif dim_size == grid.n_edge:
+            _source_dims_dict[dim_name] = 'n_edge'
 
     # rename dimensions to follow the UGRID conventions
     new_dims = {}
