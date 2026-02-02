@@ -26,9 +26,10 @@ def _map_dims_to_ugrid(ds, _source_dims_dict, grid):
     for key in keys_to_drop:
         _source_dims_dict.pop(key)
     
-    for dim in set(ds['dims'].keys()) ^ _source_dims_dict.keys():
+    for dim, dim_size in ds['dims'].items():
         # obtain dimensions that were not parsed in source_dims_dict and attempt to match to a grid element
-        dim_size = ds['dims'][dim]
+        if dim in _source_dims_dict:
+            continue
         if dim_size == grid.n_face:
             _source_dims_dict[dim] = 'n_face'
         elif dim_size == grid.n_node:
