@@ -26,15 +26,21 @@ def _map_dims_to_ugrid(ds, _source_dims_dict, grid):
     for key in keys_to_drop:
         _source_dims_dict.pop(key)
     
-    for dim in set(ds['dims'].keys()) ^ _source_dims_dict.keys():
+    mapped_targets = set(_source_dims_dict.values())
+    for dim in set(ds['dims'].keys()) - set(_source_dims_dict.keys()):
         # obtain dimensions that were not parsed in source_dims_dict and attempt to match to a grid element
         dim_size = ds['dims'][dim]
+        inferred = None
         if dim_size == grid.n_face:
-            _source_dims_dict[dim] = 'n_face'
+            inferred = 'n_face'
         elif dim_size == grid.n_node:
-            _source_dims_dict[dim] = 'n_node'
+            inferred = 'n_node'
         elif dim_size == grid.n_edge:
-            _source_dims_dict[dim] = 'n_edge'
+            inferred = 'n_edge'
+
+        if inferred is not None and inferred not in mapped_targets:
+            _source_dims_dict[dim] = inferred
+            mapped_targets.add(inferred)
 
     # Possible Issue: https://github.com/UXARRAY/uxarray/issues/610
 
