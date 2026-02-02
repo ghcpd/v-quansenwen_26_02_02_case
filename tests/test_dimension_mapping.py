@@ -53,25 +53,28 @@ class TestDimensionMapping:
         
         uxds = open_dataset(grid, data_vars)
         
-        # Without the enhancement, these dimensions won't be mapped
-        # After the enhancement, they should be mapped based on size matching
-        
-        # In the baseline (before fix), dimensions remain unchanged
-        assert "ncols" in uxds.dims or "n_face" in uxds.dims
-        assert "nvertices" in uxds.dims or "n_node" in uxds.dims
+        # Dimensions should be mapped based on size matching
+        assert "n_face" in uxds.dims
+        assert "n_node" in uxds.dims
+        assert "ncols" not in uxds.dims
+        assert "nvertices" not in uxds.dims
+
+        # Data variables should use UGRID dimension names
+        assert uxds.data_vars["psi"].dims == ("n_face",)
+        assert uxds.data_vars["node_data"].dims == ("n_node",)
     
     def test_partial_source_dims_dict(self):
         """Test when some but not all dimensions are in source_dims_dict."""
         grid = Grid(
-            n_face=100,
-            n_node=150,
-            n_edge=200,
+            n_face=3,
+            n_node=5,
+            n_edge=7,
             source_dims_dict={"known_dim": "n_face"}
         )
         
         data_vars = {
-            "var1": (["known_dim"], [1.0] * 100),
-            "var2": (["unknown_dim"], [2.0] * 150),
+            "var1": (["known_dim"], [1.0] * 3),
+            "var2": (["unknown_dim"], [2.0] * 5),
         }
         
         uxds = open_dataset(grid, data_vars)
@@ -79,10 +82,8 @@ class TestDimensionMapping:
         # Known dimension should be mapped
         assert uxds.data_vars["var1"].dims == ("n_face",)
         
-        # Unknown dimension handling depends on implementation
-        # In baseline, it stays as-is
-        var2_dim = uxds.data_vars["var2"].dims[0]
-        assert var2_dim in ["unknown_dim", "n_node"]
+        # Unknown dimension should be inferred by matching grid size
+        assert uxds.data_vars["var2"].dims == ("n_node",)
     
     def test_multiple_variables_same_dimension(self):
         """Test multiple variables sharing the same dimension."""
