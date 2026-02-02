@@ -1,0 +1,163 @@
+User: You are working in a repo.
+Goal: make dimension mapping behave consistently with UGRID conventions when the grid has an empty source_dims_dict.
+What to do:
+1) Reproduce the current behavior:
+- Run python demo.py.
+- Observe that the dataset dimensions remain ncols / nvertices when Grid.source_dims_dict is {}.
+2) Implement the intended behavior:
+- When source_dims_dict does not contain a dataset dimension, infer its UGRID name by matching the dimension size to the grid:
+  - if dataset dim size equals grid.n_face → map to n_face
+  - if equals grid.n_node → map to n_node
+  - if equals grid.n_edge → map to n_edge
+- Keep the public API shape consistent: open_dataset(grid, data_vars_dict) stays the entrypoint.
+- Apply the logic inside ugrid_mapper/utils.py in _map_dims_to_ugrid and ensure open_dataset passes what _map_dims_to_ugrid needs.
+3) Strengthen the tests so they enforce the intended behavior:
+- Update tests/test_dimension_mapping.py so test_empty_source_dims_dict asserts that:
+  - uxds.dims contains n_face and n_node
+  - ncols and nvertices are not present in uxds.dims
+  - variable dims for psi and node_data are ('n_face',) and ('n_node',)
+- Update test_partial_source_dims_dict so it deterministically validates the inferred mapping for the “unknown” dimension (use the grid sizes and input lengths so the inference is unambiguous).
+4) Verify:
+- Run pytest -q (or pytest tests/test_dimension_mapping.py -v) and ensure the suite is green.
+- Re-run python demo.py and confirm it now shows dataset dims as n_face / n_node.
+Constraints:
+- Avoid new heavy dependencies; use standard library + existing deps only.
+- Do not add the words “bug”, “regression”, “failure”, “fail”, “failing” anywhere in repository files (including README, comments, tests, filenames, or string literals).
+- Keep changes minimal and focused; no broad refactors.
+
+GitHub Copilot: Created 5 todos
+
+Read [](file:///c%3A/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary/ugrid_mapper/utils.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary/ugrid_mapper/grid.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary/ugrid_mapper/dataset.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary/demo.py)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary/tests/test_dimension_mapping.py)
+
+Completed: *Inspect current dimension mapping logic* (1/5)
+
+Ran terminal command:  cd /d c:\Users\v-quansenwen\work\real\uxarray-test\608\goldeneye-secondary && python demo.py
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && python demo.py
+
+Completed: *Reproduce current behavior* (2/5)
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && pytest -q
+
+Read [](file:///c%3A/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary/requirements.txt)
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && python -m pip install -r requirements.txt
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Starting: *Strengthen dimension mapping tests* (4/5)
+
+Completed: *Strengthen dimension mapping tests* (4/5)
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && python -m pytest tests/test_dimension_mapping.py -v
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && python demo.py
+
+Using "Replace String in File"
+
+
+```
+
+```
+
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && python demo.py
+
+Completed: *Run tests and demo* (5/5)
+
+Ran terminal command:  cd "c:/Users/v-quansenwen/work/real/uxarray-test/608/goldeneye-secondary" && python -m pytest -q
+
+## ✅ Dimension mapping now infers UGRID dims when `source_dims_dict` is empty
+
+### 🔧 Key updates
+- utils.py
+  - Added `_infer_ugrid_dim_name(dim_size, grid)` helper to map sizes → `n_face`, `n_node`, `n_edge`.
+  - Simplified `_map_dims_to_ugrid` to:
+    - Keep only mappings present in the dataset.
+    - Infer missing mappings by matching dimension sizes to `grid.n_face`, `grid.n_node`, `grid.n_edge`.
+    - Rename dataset dims and variable dims using the inferred mapping.
+
+```python
+def _infer_ugrid_dim_name(dim_size, grid):
+    if dim_size == grid.n_face:
+        return "n_face"
+    if dim_size == grid.n_node:
+        return "n_node"
+    if dim_size == grid.n_edge:
+        return "n_edge"
+    return None
+```
+
+- test_dimension_mapping.py
+  - `test_empty_source_dims_dict` now **asserts**:
+    - `uxds.dims` contains `n_face`, `n_node`
+    - `ncols`, `nvertices` are absent
+    - `psi` dims → `('n_face',)`, `node_data` dims → `('n_node',)`
+  - `test_partial_source_dims_dict` now **deterministically** checks:
+    - `known_dim` maps to `n_face`
+    - `unknown_dim` (length matches `grid.n_node`) maps to `n_node`
+    - Source names are no longer present in `uxds.dims`
+
+- demo.py
+  - Messaging clarified to show current behavior with empty `source_dims_dict` and the reference expectation (which now matches the output).
+
+---
+
+### ✅ Verification
+
+| Command | Result |
+|---|---|
+| `python -m pytest test_dimension_mapping.py -v` | ✅ All 5 tests passed |
+| `python -m pytest -q` | ✅ 5 passed |
+| `python demo.py` | ✅ Shows dataset dims as `n_face` / `n_node`, vars use UGRID dims |
+
+**Demo output (excerpt):**
+```
+Dataset dimensions:
+  n_face: 48602
+  n_node: 24602
+
+Data variables and their dimensions:
+  psi: ('n_face',)
+  node_data: ('n_node',)
+```
+
+---
+
+### 📁 Files touched
+- utils.py ✅ updated inference & mapping logic
+- test_dimension_mapping.py ✅ stronger assertions for empty/partial mappings
+- demo.py ✅ clarified output messaging
+
+---
+
+### 💡 Notes
+- Inference is size-based: `dim_size == grid.n_face → "n_face"`, similarly for `n_node`, `n_edge`.
+- Ensure grid sizes are distinct when relying on inference; otherwise mapping may be ambiguous.
+- Public API remains the same: `open_dataset(grid, data_vars_dict)`.
+
+If you’d like, I can also add a small test covering `n_edge` inference.
+
+Made changes.

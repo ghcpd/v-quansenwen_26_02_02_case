@@ -4,9 +4,9 @@ from ugrid_mapper import Grid, open_dataset
 
 
 def test_baseline_behavior():
-    """Show baseline behavior with empty source_dims_dict."""
+    """Show current behavior with empty source_dims_dict."""
     print("=" * 70)
-    print("BASELINE BEHAVIOR (Before Patch)")
+    print("BEHAVIOR WITH EMPTY source_dims_dict")
     print("=" * 70)
     
     grid = Grid(
@@ -37,12 +37,12 @@ def test_baseline_behavior():
         print(f"  {var_name}: {var_data.dims}")
     
     print("\n" + "=" * 70)
-    print("EXPECTED BEHAVIOR (After Patch)")
+    print("REFERENCE EXPECTATION")
     print("=" * 70)
-    print("\nAfter applying the patch, dimensions should be:")
+    print("\nDimensions are mapped by matching sizes to grid elements:")
     print("  n_face: 48602  (mapped from 'ncols')")
     print("  n_node: 24602  (mapped from 'nvertices')")
-    print("\nData variables should use UGRID dimension names:")
+    print("\nData variables use UGRID dimension names:")
     print("  psi: ('n_face',)")
     print("  node_data: ('n_node',)")
     print("=" * 70)
